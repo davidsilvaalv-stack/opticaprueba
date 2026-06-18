@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Óptica Pincus - Escáner IA</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+  <style>
+    :root {
+      --accent: #2563eb;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --info-bg: #eff6ff;
+      --info-text: #1d4ed8;
+      --success-bg: #f0fdf4;
+      --success-text: #15803d;
+      --danger-bg: #fef2f2;
+      --danger-text: #b91c1c;
+      --input-bg: #f8fafc;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, sans-serif; padding: 12px; }
+    .app { max-width: 480px; margin: 0 auto; }
+
+    .header { background: var(--card); border: 0.5px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; text-align: center; }
+    .header h1 { font-size: 20px; font-weight: 600; color: var(--text); }
+    .header p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Aviso de navegador */
+    .aviso-browser {
+      background: #fef3c7; border: 1px solid #f59e0b;
+      border-radius: 10px; padding: 10px 14px; margin-bottom: 12px;
+      font-size: 13px; color: #92400e; display: none; align-items: flex-start; gap: 8px;
+    }
+    .aviso-browser.visible { display: flex; }
+    .aviso-browser i { font-size: 18px; flex-shrink: 0; margin-top: 1px; }
+
+    .card { background: var(--card); border: 0.5px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; }
+    .card-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+    .card-label i { font-size: 15px; }
+
+    .mode-toggle { display: flex; gap: 6px; margin-bottom: 10px; }
+    .mode-btn { flex: 1; padding: 9px; border: 0.5px solid var(--border); border-radius: 10px; background: var(--input-bg); color: var(--muted); font-size: 13px; cursor: pointer; text-align: center; display: flex; align-items: center; justify-content: center; gap: 5px; }
+    .mode-btn.active { border-color: var(--accent); color: var(--accent); background: var(--info-bg); }
+
+    .upload-area { position: relative; border: 1.5px dashed var(--border); border-radius: 10px; min-height: 110px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--input-bg); overflow: hidden; }
+    .upload-area input[type="file"] { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; font-size: 0; }
+    .upload-icon { font-size: 28px; color: var(--muted); }
+    .upload-text { font-size: 13px; color: var(--muted); }
+
+    .preview-wrapper { position: relative; margin-top: 10px; display: none; }
+    #img-preview { width: 100%; max-height: 180px; object-fit: contain; border-radius: 8px; display: block; }
+    .btn-borrar {
+      position: absolute; top: 6px; right: 6px;
+      background: rgba(0,0,0,0.55); color: white;
+      border: none; border-radius: 20px; padding: 5px 10px;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; gap: 4px;
+    }
+
+    .progress-bar { height: 4px; background: var(--border); border-radius: 2px; margin-top: 8px; overflow: hidden; display: none; }
+    .progress-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width 0.4s; }
+
+    .status-bar { text-align: center; font-size: 13px; font-weight: 500; padding: 8px 12px; border-radius: 8px; margin-top: 8px; display: none; }
+    .status-bar.loading { background: var(--info-bg); color: var(--info-text); display: block; }
+    .status-bar.success { background: var(--success-bg); color: var(--success-text); display: block; }
+    .status-bar.error { background: var(--danger-bg); color: var(--danger-text); display: block; }
+
+    .btn-primary { background: var(--accent); color: white; border: none; border-radius: 10px; padding: 12px 16px; font-size: 15px; font-weight: 600; width: 100%; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; }
+    .btn-primary:disabled { background: #94a3b8; cursor: not-allowed; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .form-group { display: flex; flex-direction: column; }
+    .form-group.full { grid-column: span 2; }
+    .form-group label { font-size: 10px; font-weight: 600; color: var(--muted); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.4px; }
+    .form-group input, .form-group select { height: 38px; padding: 0 10px; border: 0.5px solid var(--border); border-radius: 8px; font-size: 14px; background: var(--input-bg); color: var(--text); }
+    .form-group input:focus, .form-group select:focus { outline: none; border-color: var(--accent); }
+    .form-group input.filled { border-color: #16a34a; background: var(--success-bg); }
+
+    .table-receta { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+    .table-receta th { font-size: 10px; font-weight: 600; text-transform: uppercase; color: var(--muted); padding: 4px 8px; border-bottom: 0.5px solid var(--border); text-align: left; }
+    .table-receta td { padding: 5px 8px; border-bottom: 0.5px solid var(--border); }
+    .table-receta td input { width: 100%; border: 0.5px solid var(--border); background: var(--input-bg); font-size: 13px; color: var(--text); padding: 4px 6px; border-radius: 6px; outline: none; }
+    .table-receta td input:focus { border-color: var(--accent); }
+    .table-receta td input.filled { border-color: #16a34a; background: var(--success-bg); }
+    .eye-label { font-weight: 600; font-size: 13px; color: var(--muted); white-space: nowrap; }
+
+    .badge-ai { display: none; align-items: center; gap: 4px; font-size: 11px; padding: 2px 8px; border-radius: 20px; background: var(--info-bg); color: var(--info-text); margin-left: auto; }
+    .badge-ai.visible { display: inline-flex; }
+
+    .raw-text { font-family: monospace; font-size: 10px; color: var(--muted); background: var(--input-bg); border: 0.5px solid var(--border); border-radius: 8px; padding: 8px; max-height: 90px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; margin-top: 8px; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <div class="header">
+    <h1><i class="ti ti-eye"></i> Óptica Pincus</h1>
+    <p>Escáner de recetas con IA</p>
+  </div>
+
+  <!-- Aviso si no es Chrome/Safari -->
+  <div class="aviso-browser" id="aviso-browser">
+    <i class="ti ti-alert-triangle"></i>
+    <span>Para que la cámara y la IA funcionen correctamente, <strong>abre este archivo en Chrome o Safari</strong>, no desde WhatsApp ni otra app.</span>
+  </div>
+
+  <div class="card">
+    <div class="card-label"><i class="ti ti-camera"></i> 1. Capturar receta</div>
+
+    <div class="mode-toggle">
+      <div class="mode-btn active" id="mode-camara" onclick="setMode('camara')">
+        <i class="ti ti-camera"></i> Cámara
+      </div>
+      <div class="mode-btn" id="mode-galeria" onclick="setMode('galeria')">
+        <i class="ti ti-photo"></i> Galería
+      </div>
+    </div>
+
+    <div class="upload-area" id="upload-area">
+      <i class="ti ti-camera-plus upload-icon" id="upload-icon"></i>
+      <span class="upload-text" id="upload-text">Toca para abrir la cámara</span>
+      <input type="file" accept="image/*" capture="environment" id="input-archivo" onchange="manejarArchivo(event)">
+    </div>
+
+    <div class="preview-wrapper" id="preview-wrapper">
+      <img id="img-preview" alt="Vista previa de la receta">
+      <button class="btn-borrar" onclick="borrarImagen()">
+        <i class="ti ti-x"></i> Borrar
+      </button>
+    </div>
+
+    <div class="progress-bar" id="progress-bar">
+      <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <div class="status-bar" id="status-bar"></div>
+
+    <button class="btn-primary" id="btn-analizar" onclick="analizarConIA()" disabled>
+      <i class="ti ti-sparkles"></i> Analizar con IA
+    </button>
+  </div>
+
+  <div class="card">
+    <div class="card-label">
+      <i class="ti ti-user"></i> 2. Paciente
+      <span class="badge-ai" id="badge-ai"><i class="ti ti-sparkles" style="font-size:10px"></i> IA</span>
+    </div>
+    <div class="form-grid">
+      <div class="form-group full"><label>Nombre completo</label><input type="text" id="res-nombre" placeholder="—"></div>
+      <div class="form-group"><label>RUT</label><input type="text" id="res-rut" placeholder="—"></div>
+      <div class="form-group"><label>Edad</label><input type="text" id="res-edad" placeholder="—"></div>
+      <div class="form-group full"><label>Sexo</label>
+        <select id="res-sexo">
+          <option value="">—</option>
+          <option value="Femenino">Femenino</option>
+          <option value="Masculino">Masculino</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-label"><i class="ti ti-eye-check"></i> 3. Prescripción óptica</div>
+    <table class="table-receta">
+      <thead><tr><th></th><th>ESF</th><th>CIL</th><th>EJE</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="eye-label">OD</td>
+          <td><input id="ld-esf" placeholder="—"></td>
+          <td><input id="ld-cil" placeholder="—"></td>
+          <td><input id="ld-eje" placeholder="—"></td>
+        </tr>
+        <tr>
+          <td class="eye-label">OI</td>
+          <td><input id="li-esf" placeholder="—"></td>
+          <td><input id="li-cil" placeholder="—"></td>
+          <td><input id="li-eje" placeholder="—"></td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="form-grid" style="margin-top:10px">
+      <div class="form-group"><label>ADD (adición)</label><input type="text" id="res-add" placeholder="—"></div>
+      <div class="form-group"><label>DP (dist. pupilar)</label><input type="text" id="res-dp" placeholder="—"></div>
+    </div>
+  </div>
+
+  <div class="card" id="card-bruto" style="display:none">
+    <div class="card-label"><i class="ti ti-file-text"></i> Texto extraído (auditoría)</div>
+    <div class="raw-text" id="texto-bruto"></div>
+  </div>
+
+</div>
+<canvas id="canvas-compresor" style="display:none"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+// Detectar si está abierto dentro de WebView de app (WhatsApp, Instagram, etc.)
+(function() {
+  const ua = navigator.userAgent || '';
+  const esWebView = /FBAN|FBAV|Instagram|WhatsApp|wv|WebView/.test(ua);
+  if (esWebView) {
+    document.getElementById('aviso-browser').classList.add('visible');
+  }
+})();
+
+let imagenBase64 = null;
+
+function setMode(modo) {
+  document.getElementById('mode-camara').classList.toggle('active', modo === 'camara');
+  document.getElementById('mode-galeria').classList.toggle('active', modo === 'galeria');
+  const inp = document.getElementById('input-archivo');
+  if (modo === 'camara') {
+    inp.setAttribute('capture', 'environment');
+    document.getElementById('upload-text').textContent = 'Toca para abrir la cámara';
+    document.getElementById('upload-icon').className = 'ti ti-camera-plus upload-icon';
+  } else {
+    inp.removeAttribute('capture');
+    document.getElementById('upload-text').textContent = 'Toca para elegir una imagen';
+    document.getElementById('upload-icon').className = 'ti ti-photo upload-icon';
+  }
+}
+
+function setStatus(msg, tipo) {
+  const el = document.getElementById('status-bar');
+  el.textContent = msg;
+  el.className = 'status-bar ' + tipo;
+}
+
+function setProgress(pct) {
+  document.getElementById('progress-bar').style.display = pct > 0 ? 'block' : 'none';
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+function limpiarFormulario() {
+  ['res-nombre','res-rut','res-edad','ld-esf','ld-cil','ld-eje','li-esf','li-cil','li-eje','res-add','res-dp'].forEach(function(id) {
+    var el = document.getElementById(id);
+    el.value = '';
+    el.classList.remove('filled');
+  });
+  document.getElementById('res-sexo').value = '';
+  document.getElementById('badge-ai').classList.remove('visible');
+  document.getElementById('card-bruto').style.display = 'none';
+  document.getElementById('status-bar').className = 'status-bar';
+  setProgress(0);
+}
+
+function borrarImagen() {
+  imagenBase64 = null;
+  document.getElementById('preview-wrapper').style.display = 'none';
+  document.getElementById('upload-area').style.display = 'flex';
+  document.getElementById('btn-analizar').disabled = true;
+  document.getElementById('input-archivo').value = '';
+  limpiarFormulario();
+}
+
+function marcarCampos() {
+  ['res-nombre','res-rut','res-edad','ld-esf','ld-cil','ld-eje','li-esf','li-cil','li-eje','res-add','res-dp'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el.value) el.classList.add('filled');
+  });
+}
+
+function manejarArchivo(event) {
+  var archivo = event.target.files[0];
+  if (!archivo) return;
+
+  // Validar que sea imagen
+  if (!archivo.type.startsWith('image/')) {
+    setStatus('El archivo debe ser una imagen.', 'error');
+    return;
+  }
+
+  limpiarFormulario();
+  setStatus('Cargando imagen...', 'loading');
+  setProgress(10);
+
+  var lector = new FileReader();
+  lector.onload = function(e) {
+    var img = new Image();
+    img.onload = function() {
+      var canvas = document.getElementById('canvas-compresor');
+      var ctx = canvas.getContext('2d');
+      var MAX = 1400;
+      var w = img.width, h = img.height;
+      if (w > MAX) { h = Math.round(h * MAX / w); w = MAX; }
+      canvas.width = w; canvas.height = h;
+      ctx.drawImage(img, 0, 0, w, h);
+      imagenBase64 = canvas.toDataURL('image/jpeg', 0.92);
+
+      document.getElementById('img-preview').src = imagenBase64;
+      document.getElementById('preview-wrapper').style.display = 'block';
+      document.getElementById('upload-area').style.display = 'none';
+
+      setStatus('Imagen cargada. Pulsa "Analizar con IA"', 'success');
+      setProgress(0);
+      document.getElementById('btn-analizar').disabled = false;
+    };
+    img.onerror = function() {
+      setStatus('No se pudo leer la imagen. Intenta con otra.', 'error');
+      setProgress(0);
+    };
+    img.src = e.target.result;
+  };
+  lector.onerror = function() {
+    setStatus('Error al leer el archivo.', 'error');
+    setProgress(0);
+  };
+  lector.readAsDataURL(archivo);
+}
+
+async function analizarConIA() {
+  if (!imagenBase64) return;
+  var btn = document.getElementById('btn-analizar');
+  btn.disabled = true;
+  btn.innerHTML = '<i class="ti ti-loader"></i> Analizando...';
+
+  setStatus('Paso 1/2: Extrayendo texto con OCR...', 'loading');
+  setProgress(20);
+
+  try {
+    var resultado = await Tesseract.recognize(imagenBase64, 'spa+eng');
+    var textoOCR = resultado.data.text;
+
+    if (!textoOCR || textoOCR.trim().length < 5) {
+      throw new Error('El OCR no pudo extraer texto de la imagen.');
+    }
+
+    setStatus('Paso 2/2: Interpretando con IA...', 'loading');
+    setProgress(60);
+
+    var prompt = 'Eres un asistente especializado en recetas ópticas chilenas. Analiza el siguiente texto extraído por OCR de una receta oftalmológica y extrae los datos. Responde ÚNICAMENTE con JSON puro, sin texto adicional, sin backticks, sin markdown.\n\nTexto OCR:\n"""\n' + textoOCR + '\n"""\n\nEstructura JSON requerida (usa null para campos no encontrados):\n{\n  "nombre": string | null,\n  "rut": string | null,\n  "edad": string | null,\n  "sexo": "Femenino" | "Masculino" | null,\n  "od_esf": string | null,\n  "od_cil": string | null,\n  "od_eje": string | null,\n  "oi_esf": string | null,\n  "oi_cil": string | null,\n  "oi_eje": string | null,\n  "add": string | null,\n  "dp": string | null\n}\n\nReglas importantes:\n- ESF y CIL con signo y dos decimales: +1.25 o -2.50\n- EJE solo número 0-180 sin grados: 90\n- ADD con signo y dos decimales: +2.00\n- DP solo número en mm: 64\n- OD = ojo derecho, OI = ojo izquierdo\n- Si el texto no parece una receta óptica, retorna todos null';
+
+    var response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-6',
+        max_tokens: 1000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if (!response.ok) {
+      var errData = await response.json().catch(function() { return {}; });
+      throw new Error('Error API: ' + (errData.error && errData.error.message ? errData.error.message : response.status));
+    }
+
+    var data = await response.json();
+    setProgress(85);
+
+    var textoRespuesta = data.content.map(function(b) { return b.text || ''; }).join('');
+    var jsonMatch = textoRespuesta.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error('Respuesta de IA inválida.');
+
+    var campos = JSON.parse(jsonMatch[0]);
+    var mapa = {
+      nombre: 'res-nombre', rut: 'res-rut', edad: 'res-edad',
+      od_esf: 'ld-esf', od_cil: 'ld-cil', od_eje: 'ld-eje',
+      oi_esf: 'li-esf', oi_cil: 'li-cil', oi_eje: 'li-eje',
+      add: 'res-add', dp: 'res-dp'
+    };
+
+    Object.entries(mapa).forEach(function([clave, id]) {
+      if (campos[clave]) document.getElementById(id).value = campos[clave];
+    });
+    if (campos.sexo) document.getElementById('res-sexo').value = campos.sexo;
+
+    document.getElementById('texto-bruto').textContent = textoOCR;
+    document.getElementById('card-bruto').style.display = 'block';
+    document.getElementById('badge-ai').classList.add('visible');
+
+    marcarCampos();
+    setProgress(100);
+    setTimeout(function() { setProgress(0); }, 800);
+    setStatus('✓ Receta analizada correctamente', 'success');
+
+  } catch (err) {
+    var msg = err.message || 'Error desconocido';
+    if (msg.includes('Failed to fetch') || msg.includes('NetworkError')) {
+      setStatus('Sin conexión a internet. Verifica tu red.', 'error');
+    } else if (msg.includes('API')) {
+      setStatus('Error de API: ' + msg, 'error');
+    } else {
+      setStatus('Error: ' + msg, 'error');
+    }
+    console.error(err);
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '<i class="ti ti-sparkles"></i> Analizar con IA';
+}
+</script>
+</body>
+</html>
